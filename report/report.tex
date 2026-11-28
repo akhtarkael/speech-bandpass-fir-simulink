@@ -1,0 +1,211 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[indonesian]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{Penyaringan Ucapan dengan Band-pass FIR Filter pada Simulink}
+\author{Akhtar Kael \and Jennifer Jestina}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\section{Pendahuluan}
+Sinyal ucapan manusia merupakan salah satu bentuk sinyal analog kontinu yang
+memiliki sebaran komponen frekuensi kompleks. Dalam proses perekaman atau
+transmisinya, sinyal ini sering kali terkontaminasi oleh noise, salah satunya adalah
+dengungan berfrekuensi rendah (low-frequency hum) yang berasal dari kualitas
+mikrofon yang kurang baik. Untuk mengisolasi informasi ucapan asli, diperlukan
+sebuah sistem pemrosesan sinyal digital berupa \emph{Band-pass Filter}.
+
+Disini ada penetapan batas frekuensi bawah 300~Hz dan batas atas 3400~Hz yang
+didasarkan pada standar internasional \emph{Voiceband} yang diatur oleh
+International Telecommunication Union - Telecommunication Standardization Sector
+(ITU-T) G.711. Kita mengikuti standar ITU-T supaya semua perangkat komunikasi di
+dunia punya aturan yang sama dan bisa saling terhubung dengan lancar. Batasan
+300~Hz -- 3400~Hz ini dipakai karena paling pas untuk membuat suara manusia
+terdengar jelas tanpa memperberat kerja komputer atau boros kuota data.
+
+% ============================================================
+\section{Dasar Teori}
+
+\subsection{Discrete Fourier Transform (DFT) dan FFT}
+Untuk menganalisis komponen frekuensi dari sinyal ucapan dalam domain waktu
+$x[n]$, digunakan transformasi Fourier diskrit (DFT) yang dihitung secara efisien
+menggunakan algoritma \emph{Fast Fourier Transform} (FFT). Persamaan matematis DFT
+didefinisikan sebagai:
+\begin{equation}
+X[k] = \sum_{n=0}^{N-1} x[n] \cdot e^{-j \frac{2\pi}{N} kn}
+\label{eq:dft}
+\end{equation}
+Di mana $N$ merupakan jumlah sampel sinyal, $x[n]$ adalah amplitudo sinyal domain
+waktu, dan $X[k]$ melambangkan nilai spektrum dalam domain frekuensi.
+
+\subsection{Filter Finite Impulse Response (FIR) dengan Hann Window}
+Filter FIR digunakan karena memiliki karakteristik fase yang linier
+(\emph{linear phase}), sehingga seluruh komponen frekuensi mengalami penundaan
+(delay) yang seragam dan tidak menyebabkan cacat gelombang. Desain filter FIR
+dilakukan menggunakan metode \emph{Windowing} dengan fungsi tingkap Hann
+(\emph{Hann Window}) dengan order $M = 100$, yang dirumuskan sebagai:
+\begin{equation}
+w[n] = 0.5\left(1 - \cos\left(\frac{2\pi n}{M}\right)\right), \quad 0 \le n \le M
+\label{eq:hann}
+\end{equation}
+
+\subsection{Persamaan Konvolusi Sinyal}
+Proses penyaringan pada elemen Discrete FIR Filter dilakukan secara matematis
+melalui operasi konvolusi diskrit antara sinyal input $x[n]$ dengan koefisien
+filter $h[k]$:
+\begin{equation}
+y[n] = \sum_{k=0}^{M} h[k] \cdot x[n-k]
+\label{eq:conv}
+\end{equation}
+Di mana $y[n]$ merupakan sinyal hasil ekstraksi ucapan yang bersih dari gangguan
+frekuensi rendah dan tinggi.
+
+% ============================================================
+\section{Metodologi dan Implementasi}
+
+\subsection{Perhitungan Normalisasi Frekuensi (Simulink)}
+Pada Simulink, blok \emph{Bandpass FIR Filter Design} meminta input berbasis
+frekuensi ternormalisasi terhadap Frekuensi Nyquist ($F_s/2$). Dengan frekuensi
+sampling audio $F_s = 48000$~Hz, maka:
+\begin{equation}
+\text{Frekuensi Nyquist} = \frac{48000}{2} = 24000 \text{ Hz}
+\end{equation}
+\begin{itemize}
+  \item Center Frequency ($f_c$):
+        $f_c = \dfrac{300 + 3400}{2} = 1850 \text{ Hz}
+              \;\rightarrow\; f_{c,\text{norm}} = \dfrac{1850}{24000} \approx 0.0771$
+  \item Bandwidth ($\Delta f$):
+        $\Delta f = 3400 - 300 = 3100 \text{ Hz}
+              \;\rightarrow\; \Delta f_{\text{norm}} = \dfrac{3100}{24000} \approx 0.1292$
+\end{itemize}
+
+\subsection{Pemodelan Simulink}
+Arsitektur sistem pada Simulink disusun menggunakan blok-blok sebagai berikut:
+\begin{enumerate}
+  \item \textbf{From Multimedia File}: Membaca file \texttt{14000hz.m4a} dengan
+        output berbasis bingkai (frame-based).
+  \item \textbf{Bandpass FIR Filter Design}: Menghitung koefisien filter berbasis
+        frekuensi ternormalisasi dengan tingkap Hann (Order 100), center frequency
+        0.0771, bandwidth 0.1292.
+  \item \textbf{Discrete FIR Filter}: Melakukan konvolusi real-time dengan mode
+        \emph{Input port} untuk suplai koefisien dan pemrosesan berbasis
+        \emph{Columns as channels (frame based)}.
+  \item \textbf{Spectrum Analyzer}: Memvisualisasikan spektrum \emph{Two-sided}
+        sebelum dan sesudah penyaringan secara dinamis.
+  \item \textbf{To Multimedia File}: Menyimpan hasil ekstraksi ke dalam file
+        \texttt{SuaraHasil1.wav}.
+\end{enumerate}
+
+\noindent\textit{Catatan reproduksi.} Pemodelan di atas menggunakan
+\textbf{DSP System Toolbox}. Setelah DSP System Toolbox dipasang, model persis
+seperti README dibangun sebagai \texttt{simulink/speech\_bandpass\_fir\_dsp.slx}
+(blok DSP di atas) dan dijalankan; \emph{whistle} 14~kHz diverifikasi turun
+sama dengan referensi. Lihat Bagian~\ref{sec:hasil}.
+
+% ============================================================
+\section{Hasil dan Verifikasi}
+\label{sec:hasil}
+
+\subsection{Catatan keterbatasan (transparansi)}
+\begin{itemize}
+  \item \textbf{DSP System Toolbox.} Model persis seperti README
+        \textbf{berhasil dibangun} dengan DSP System Toolbox sebagai
+        \texttt{simulink/speech\_bandpass\_fir\_dsp.slx}:
+        \texttt{From Multimedia File} (frame-based, no-loop) $\to$
+        \texttt{Bandpass FIR Filter Design} (Hann, order 100, 0.0771/0.1292) +
+        \texttt{Discrete FIR Filter} DSP (koefisien-dari-port, \emph{Columns as
+        channels (frame based)}) $\to$ \texttt{Spectrum Analyzer} (two-sided,
+        2 input) + \texttt{To Multimedia File} (\texttt{SuaraHasil1.wav}).
+        Simulasi berjalan dan keluaran WAV terbentuk. Skrip
+        \texttt{scripts/build\_dsp\_simulink\_model.m}. Model basis-Simulink
+        sebelumnya (\texttt{speech\_bandpass\_fir\_simulink.slx}) tetap ada.
+  \item \textbf{Implementasi numerik yang terverifikasi.} Selain model DSP,
+        pipeline numerik murni MATLAB \texttt{scripts/speech\_bandpass\_fir.m}
+        (tanpa toolbox): desain FIR Hann order 100, konvolusi
+        (Persamaan~\ref{eq:conv}), \texttt{audioread}/\texttt{audiowrite}.
+        Keluaran model DSP diverifikasi numerik setara referensi murni MATLAB
+        (daya pita 14~kHz $2.63\times10^{-13}$ vs $2.67\times10^{-13}$).
+  \item \textbf{File masukan sintetis.} \texttt{audio/14000hz.m4a} yang ada di
+        repo ini adalah sinyal uji \emph{sintetis} (ucapan-mirip + noise +
+        dengung 50~Hz + \emph{whistle} 14~kHz keras, stereo 48~kHz), karena
+        rekaman asli \texttt{14000hz.m4a} tidak ada secara lokal. Rekaman asli
+        tersedia via tautan Google Drive pada README; hasil numerik di bawah
+        berlaku untuk sinyal uji sintetis, bukan rekaman asli.
+\end{itemize}
+
+\subsection{Koefisien filter}
+Dengan $f_{lo}=300$~Hz, $f_{hi}=3400$~Hz, $F_s=48000$~Hz, $M=100$:
+$f_{lo,\text{norm}}=0.0125$, $f_{hi,\text{norm}}=0.1417$,
+$f_{c,\text{norm}}=0.07708$ (README $\approx0.0771$),
+$\Delta f_{\text{norm}}=0.12917$ (README $\approx0.1292$).
+Jumlah \emph{tap} $= M+1 = 101$; \emph{group delay} $= M/2 = 50$ sampel
+($\approx1.042$~ms); respons fase linier.
+
+\subsection{Hasil terukur (sinyal uji sintetis, kanal kiri)}
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Besaran & Sebelum filter & Sesudah filter \\
+\midrule
+Daya pita \emph{whistle} 13.5--14.5~kHz & $8.83\times10^{-3}$ & $2.67\times10^{-13}$ \\
+Daya pita lolos 300--3400~Hz & $2.03\times10^{-3}$ & $1.24\times10^{-3}$ \\
+Daya pita \emph{stopband} $>3400$~Hz & $8.84\times10^{-3}$ & $5.43\times10^{-8}$ \\
+\bottomrule
+\end{tabular}
+\caption{Daya spektral (kuadrat magnitudo FFT ternormalisasi).}
+\end{table}
+\noindent Penukaran pita \emph{whistle} 14~kHz terukur sekitar
+\textbf{$-105$~dB}. Secara kualitatif ini sesuai harapan README
+(\emph{spike} 14~kHz turun ke dasar plot). Spektrum dua-sisi sebelum/sesudah
+(bisa dibandingkan dengan Spectrum Analyzer \emph{Two-sided} pada model DSP)
+ditampilkan pada Gambar~\ref{fig:spec}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{../docs/media/spectrum_comparison.png}
+\caption{Spektrum dua-sisi sebelum vs sesudah penyaringan (stereo). Garis merah
+putus-putus = tepi pita 300/3400~Hz.}
+\label{fig:spec}
+\end{figure}
+
+\subsection{Catatan keterbatasan desain (sesuai README)}
+\begin{itemize}
+  \item \textbf{Hanya \emph{whistle} 14~kHz diuji.} \emph{Low-frequency hum},
+        meski motivasi awal, \emph{belum} diuji khusus pada reproduksi ini
+        (sama seperti catatan README).
+  \item \textbf{Order 100 $\Rightarrow$ tepi tidak tajam.} Dengan $M=100$, batas
+        kira-kira 300~Hz kemungkinan tidak sangat tajam; komponen frekuensi
+        rendah mungkin hanya sebagian teredam. Order lebih tinggi membuat tepi
+        lebih tajam. Komponen DC/terendah pada rekonstruksi Hann order-100 ini
+        tidak sepenuhnya nol; lihat catatan README bahwa frekuensi rendah mungkin
+        hanya sebagian teredam.
+  \item \textbf{Tidak diukur attenuasi formal terhadap standar.} Angka $-105$~dB
+        di atas adalah perbandingan daya pita FFT pada sinyal uji sintetis, bukan
+        pengukuran compliance terhadap ITU-T; README pun menyatakan tidak
+        mengukur attenuasi dB terhadap standar.
+  \item Fase linier (FIR simetris) $\Rightarrow$ tidak ada distorsi fase
+        (\emph{no waveform distortion}), hanya penundaan seragam
+        $M/2$ sampel.
+\end{itemize}
+
+% ============================================================
+\section{Referensi}
+\begin{enumerate}
+  \item ITU-T Recommendation G.711, \emph{Pulse code modulation (PCM) of voice
+        frequencies}. \url{https://www.itu.int/rec/T-REC-G.711}
+  \item ITU-T Recommendation G.712, \emph{Transmission performance characteristics
+        of pulse code modulation channels}. \url{https://www.itu.int/rec/T-REC-G.712}
+  \item A.~V.~Oppenheim and R.~W.~Schafer, \emph{Discrete-Time Signal Processing},
+        3rd ed. Pearson, 2010.
+\end{enumerate}
+
+\end{document}

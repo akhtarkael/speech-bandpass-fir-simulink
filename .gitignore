@@ -1,0 +1,8 @@
+# MATLAB / Simulink build artifacts
+slprj/
+*.slxc
+*.autosave
+*.slx.autosave
+*.asv
+*.mex*
+*.mat~
