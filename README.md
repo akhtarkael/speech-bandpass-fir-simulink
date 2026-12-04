@@ -23,7 +23,7 @@ The audio is sampled at 48 kHz, so the Nyquist frequency is 24 kHz. The filter d
 | Parameter | Calculation | Normalized |
 |---|---|---|
 | Center frequency | (300 + 3400) / 2 = 1850 Hz | 1850 / 24000 ≈ **0.0771** |
-| Bandwidth | 3400 − 300 = 3100 Hz | 3100 / 24000 ≈ **0.1292** |
+| Bandwidth | 3400 − 300 = 3100 Hz | 3100 / 24000 ≈ **0.1292** | 
 
 ## Simulink model
 
